@@ -4,3 +4,6 @@ data
 .env
 docs
 .claude
+api
+vercel.json
+.vercel
