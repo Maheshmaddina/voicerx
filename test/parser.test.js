@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDictation, applyCommand, normalise, matchDrug, summarise, reparseWithEdits, mergeNotes } from '../src/parser.js';
+import { parseDictation, applyCommand, normalise, matchDrug, summarise, reparseWithEdits, mergeNotes, bestAlternative } from '../src/parser.js';
 
 const TODAY = new Date('2026-11-28');
 
@@ -121,4 +121,20 @@ test('A dosing-only piece after review attaches to the last medicine', () => {
   const merged = mergeNotes(base, parseDictation('twice daily for 3 days'));
   assert.equal(merged.medicines[0].frequency, 'Twice daily (1-0-1)');
   assert.equal(merged.medicines[0].duration, '3 days');
+});
+
+test('Spoken numbers and spelled-out abbreviations are understood', () => {
+  const m = parseDictation('give paracetamol six fifty b d for five days').medicines[0];
+  assert.deepEqual([m.strength, m.frequency, m.duration], ['650 mg', 'Twice daily (1-0-1)', '5 days']);
+  assert.equal(parseDictation('give amoxicillin five hundred one zero one 5 days').medicines[0].strength, '500 mg');
+  assert.equal(parseDictation('give amoxicillin 500 1 0 1 5 days').medicines[0].frequency, 'Twice daily (1-0-1)');
+});
+
+test('A drug split into two words by the speech engine is joined', () => {
+  assert.equal(parseDictation('give panto prazole 40 once daily 10 days').medicines[0].drug, 'Pantoprazole');
+});
+
+test('The most prescription-like speech alternative is chosen', () => {
+  assert.equal(bestAlternative(['para set a mall 650 twice daily', 'paracetamol 650 twice daily']), 1);
+  assert.equal(bestAlternative(['paracetamol 650 twice daily', 'para set a mall 650 twice daily']), 0);
 });

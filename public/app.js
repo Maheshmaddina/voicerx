@@ -1,5 +1,5 @@
 // VoiceRx front end: voice capture (Web Speech API), live note, voice corrections, prescription.
-import { parseDictation, applyCommand, summarise, checkMedicine, reparseWithEdits } from '/src/parser.js';
+import { parseDictation, applyCommand, summarise, checkMedicine, reparseWithEdits, bestAlternative } from '/src/parser.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -83,8 +83,9 @@ function setupRecognition() {
   r.onstart = () => { state.listening = true; renderMic(); };
   r.onend = () => {
     state.listening = false; renderMic();
+    flushInterim(); // words Chrome had not finalised yet would otherwise be lost
     // Chrome stops after silence or ~60s; restart if the doctor didn't stop it.
-    if (state.wantListening) setTimeout(() => { try { r.lang = $('#lang').value; r.start(); } catch { /* already started */ } }, 250);
+    if (state.wantListening) setTimeout(() => { try { r.lang = $('#lang').value; r.start(); } catch { /* already started */ } }, 60);
   };
   r.onerror = (e) => {
     const msgs = {
@@ -101,10 +102,13 @@ function setupRecognition() {
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const res = ev.results[i];
       if (res.isFinal) {
-        const alt = res[0];
-        handleFinal(alt.transcript.trim(), alt.confidence);
+        // Chrome gives up to 3 guesses: use the one with real drug names / dosing words.
+        const alts = [...res].map((a) => a.transcript.trim());
+        const k = bestAlternative(alts);
+        handleFinal(alts[k], res[k].confidence);
       } else interim += res[0].transcript;
     }
+    pendingInterim = interim.trim();
     $('#interim').textContent = interim;
     // A long pause in dictate mode -> hint the doctor (we don't auto-stop; the room may be noisy).
     clearTimeout(silenceTimer);
@@ -123,10 +127,20 @@ function startListening(mode = state.mode) {
   try { rec.start(); beep(880); } catch { /* already running */ }
 }
 
+let pendingInterim = '';
+function flushInterim() {
+  if (!pendingInterim) return;
+  const text = pendingInterim;
+  pendingInterim = '';
+  $('#interim').textContent = '';
+  handleFinal(text, 0);
+}
+
 function stopListening() {
   state.wantListening = false;
   try { rec && rec.stop(); } catch { /* not running */ }
-  $('#interim').textContent = '';
+  // Chrome normally finalises the last words after stop(); if it doesn't within a moment, keep them anyway.
+  setTimeout(flushInterim, 900);
 }
 
 function renderMic() {
@@ -141,20 +155,17 @@ function renderMode() {
 // ---------- handling text (from voice, typing or samples) ----------
 function handleFinal(text, confidence = 1) {
   if (!text) return;
-  // Very low confidence usually means noise or overlapping voices: show it, but don't act on it.
-  if (confidence > 0 && confidence < 0.35) {
-    addTranscript(text, 'noise');
-    toast("That was unclear (background noise?). I didn't use it. Please repeat.", 'warn');
-    beep(300, 120);
-    return;
-  }
+  // Never throw speech away: Chrome often reports low confidence for Indian English even when it heard
+  // correctly. Unclear pieces are highlighted instead, and unsure drug names are flagged in the note.
+  const unclear = confidence > 0 && confidence < 0.5;
+  if (unclear) toast('Some words were unclear. Check the highlighted line and the note.', 'warn');
   const lowered = text.toLowerCase().trim();
   if (state.mode === 'dictate') {
     // end-of-dictation keywords
     const endMatch = lowered.match(/(.*?)\b(review|that's all|thats all|done dictating|bas itna|bas)\.?$/);
     const content = endMatch ? text.slice(0, endMatch[1].length) : text;
     if (content.trim()) {
-      addTranscript(content, confidence && confidence < 0.7 ? 'low' : '');
+      addTranscript(content, unclear ? 'low' : '');
       dictate(content);
     }
     if (endMatch) goReview();
@@ -204,6 +215,7 @@ function command(text) {
 }
 
 function goReview() {
+  if (state.mode === 'dictate') flushInterim(); // last words belong to the dictation, not to commands
   if (!state.note) return toast('Nothing dictated yet', 'warn');
   state.mode = 'command';
   renderMode();

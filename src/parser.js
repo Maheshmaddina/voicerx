@@ -25,7 +25,7 @@ const HINGLISH = [
 
 const NUM_WORDS = {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, half: 0.5,
+  eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, eighty: 80, half: 0.5,
   ek: 1, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10, pandrah: 15,
   'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5, 'सात': 7, 'दस': 10,
 };
@@ -52,6 +52,13 @@ export function normalise(raw) {
   t = t.replace(/\bmilligrams?\b|\bmgs?\b/g, ' mg').replace(/\bmicrograms?\b|\bmcg\b/g, ' mcg');
   t = t.replace(/\bmillilit(er|re)s?\b|\bml\b/g, ' ml').replace(/\bfull stop\b|\bperiod\b/g, '.').replace(/\bcomma\b/g, ',');
   t = t.replace(/\bnext\b/g, '.');
+  // Spoken strengths: "six fifty" -> 650, "five hundred" -> 500, "two fifty" -> 250
+  t = t.replace(/\b([1-9]) hundred\b/g, '$100').replace(/\b([1-9]) (50|25|75)\b(?!\s*(?:days?|weeks?|months?|%))/g, '$1$2');
+  // Spelled-out abbreviations as speech engines write them: "b d", "b.d.", "t d s", "s o s"
+  t = t.replace(/\bb\.? ?d\.?(?=\s|$|,)/g, 'bd').replace(/\bo\.? ?d\.?(?=\s|$|,)/g, 'od').replace(/\bt\.? ?d\.? ?s\.?(?=\s|$|,)/g, 'tds')
+    .replace(/\bs\.? ?o\.? ?s\.?(?=\s|$|,)/g, 'sos').replace(/\bh\.? ?s\.?(?=\s|$|,)/g, 'hs');
+  // "1 0 1" / "one zero one" dosing pattern
+  t = t.replace(/\b([01])[ -]([01])[ -]([01])\b/g, '$1-$2-$3');
   t = t.replace(/(\d)\s*point\s*(\d)/g, '$1.$2');
   return t.replace(/\s+/g, ' ').trim();
 }
@@ -203,6 +210,9 @@ function findDrugCandidates(seg, minScore = 0.6) {
     if (i + 1 < words.length && !/^\d/.test(words[i + 1]) && !STOP.has(words[i + 1])) {
       const two = matchDrug(words[i] + ' ' + words[i + 1]);
       if (two.score > best.score) best = { ...two, len: 2, spoken: words[i] + ' ' + words[i + 1] };
+      // speech engines often split one drug into two words: "panto prazole", "azithro mycin"
+      const joined = matchDrug(words[i] + words[i + 1]);
+      if (joined.score > best.score) best = { ...joined, len: 2, spoken: words[i] + ' ' + words[i + 1] };
     }
     // Accent errors rarely change the first sound: a loose match must start with the same letter.
     const sameStart = best.spoken[0] === best.name[0].toLowerCase();
@@ -264,6 +274,21 @@ export function checkMedicine(med) {
   med.warnings = w;
   med.blocking = w.some((x) => x.startsWith('Check dose') || x.startsWith('Unsure'));
   return med;
+}
+
+// Speech engines return several guesses for each phrase. Pick the one that sounds most like
+// a prescription: real drug names, units, dosing words. Ties keep the engine's own first choice.
+const MED_WORDS = /\b(mg|ml|tablet|tab|capsule|syrup|daily|twice|thrice|night|after food|before food|days?|weeks?|bp|temperature|diagnosis|review|sos|bd|od|tds)\b/g;
+export function scoreTranscript(text) {
+  const t = normalise(text);
+  let score = (t.match(MED_WORDS) || []).length;
+  for (const w of t.split(/\s+/)) if (w.length > 3 && !STOP.has(w)) { const m = matchDrug(w); if (m.score >= 0.85) score += 3; }
+  return score;
+}
+export function bestAlternative(alternatives) {
+  let best = 0, bestScore = -1;
+  alternatives.forEach((a, i) => { const s = scoreTranscript(a) - i * 0.5; if (s > bestScore) { best = i; bestScore = s; } });
+  return best;
 }
 
 // ---------- 5. Main entry point ----------
