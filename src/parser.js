@@ -88,6 +88,8 @@ const drugInfo = (name) => DRUGS.find(([n]) => n === name);
 
 // ---------- 3. Field extractors ----------
 const FREQ = [
+  [/\b(morning,? (?:and )?(?:after ?noon|noon|lunch),? (?:and )?(?:evening|night)|[3] times daily)\b/, 'Thrice daily (1-1-1)'],
+  [/\b(morning,? (?:and )?(?:evening|night)|[2] times daily)\b/, 'Twice daily (1-0-1)'],
   [/\b(1-0-1|1 0 1|bd|b\.d\.|bid|twice (a |per )?day|twice daily|2 times (a )?day)\b/, 'Twice daily (1-0-1)'],
   [/\b(1-1-1|1 1 1|tds|t\.d\.s\.|tid|thrice (a |per )?day|thrice daily|three times (a )?day|3 times (a )?day)\b/, 'Thrice daily (1-1-1)'],
   [/\b(qid|four times (a )?day|4 times (a )?day)\b/, 'Four times daily'],
@@ -127,14 +129,31 @@ function extractVitals(t) {
   return v;
 }
 
+// Field labels doctors say when they dictate form-style ("complaints fever", "medicines paracetamol").
+const LABEL_WORDS = new Set(('patient name surname age aged gender sex complaint complaints symptom symptoms problem problems ' +
+  'diagnosis medicine medicines medication prescription test tests investigation investigations advice advise follow review ' +
+  'frequency duration dose vitals bp temperature pulse weight sugar').split(' '));
+const NOT_NAME = new Set('is the a and male female new old has with having of for since years year aged'.split(' '));
+const LABELS_RE = '(?:patient name|name|surname|age|gender|sex|complaints?|symptoms?|problems?|diagnosis|medicines?|medications?|prescription|tests?|investigations?|advice|advise|follow ?up|review|frequency|duration|vitals|bp|temperature)';
+
 function extractPatient(t) {
   const p = {};
   let m = t.match(/\b(?:new patient|old patient|patient|name is|patient name)\s*,?\s*(?:is\s+)?([a-z]+(?:\s+[a-z]+)?)\s*,?\s*(?:age\s*)?(\d{1,3})\s*(?:years?|yrs?|year old|y)?/);
   if (m && !/^(has|with|having|complains|is|of|c|for)\b/.test(m[1])) {
     p.name = m[1].replace(/\b(age|aged)$/, '').trim().replace(/\b\w/g, (c) => c.toUpperCase());
     p.age = Number(m[2]);
-  } else {
-    m = t.match(/\b(?:age|aged)\s*(\d{1,3})|\b(\d{1,3})\s*(?:years? old|year old|yrs? old|years?|yrs)\b/);
+  }
+  if (!p.name) {
+    // Form-style speech: "patient name Arjun", "name is Arjun Kumar", "new patient Ravi" (last one wins, so a doctor can correct it)
+    const all = [...t.matchAll(/\b(?:patient'?s? name|name is|name|surname|new patient|old patient)\s*(?:is\s+)?((?:[a-z]+\s*){1,3})/g)];
+    for (const hit of all.reverse()) {
+      const words = [];
+      for (const w of hit[1].trim().split(/\s+/)) { if (LABEL_WORDS.has(w) || NOT_NAME.has(w)) break; words.push(w); }
+      if (words.length) { p.name = words.join(' ').replace(/\b\w/g, (c) => c.toUpperCase()); break; }
+    }
+  }
+  if (!p.age) {
+    m = t.match(/\b(?:age|aged)\s*(?:is\s*)?(\d{1,3})|\b(\d{1,3})\s*(?:years? old|year old|yrs? old|years?|yrs)\b/);
     if (m) p.age = Number(m[1] || m[2]);
   }
   if (/\b(male|man|boy|gentleman|mr)\b/.test(t)) p.sex = 'M';
@@ -162,6 +181,16 @@ function extractComplaints(t) {
   }
   // generic duration "for 3 days" right after complaints
   const dur = t.match(/\b(?:since|for|from)\s*(?:last\s*)?(\d+)\s*(days?|weeks?|months?)/);
+  // "complaints headache and vomiting", "symptoms burning feet": keep symptoms not in our list too
+  const labelled = [...t.matchAll(new RegExp(`\\b(?:complaints?|complaining of|symptoms?|problems?|presenting with|suffering from)\\s*(?:of|is|are)?\\s*(.+?)(?=\\b${LABELS_RE}\\b|[.]|$)`, 'g'))];
+  for (const [, text] of labelled) {
+    for (let item of text.split(/,|\band\b/)) {
+      item = item.replace(/\b(?:since|for|from)\s*(?:last\s*)?\d+\s*(?:days?|weeks?|months?)/, '').trim();
+      if (!item || /^(no|none|nil|nothing)$/.test(item) || item.split(' ').length > 4) continue;
+      if (found.some((f) => f.toLowerCase().startsWith(item.split(' ')[0]))) continue;
+      found.push(item[0].toUpperCase() + item.slice(1));
+    }
+  }
   return { complaints: found, duration: dur ? `${dur[1]} ${dur[2]}` : '' };
 }
 
@@ -251,7 +280,10 @@ export function extractMedicines(t, skipWords = []) {
 
 // Strength, dose, frequency, timing and duration from the words spoken about one medicine.
 function readRxFields(seg, info) {
-  const strengthM = seg.match(/(?<![-\d.])(\d+(?:\.\d+)?)(?![\d.-])\s*(mg|mcg|ml|g|iu|units?)?\b(?!\s*(?:days?|weeks?|months?|times?|tablets?|tabs?|capsules?|caps?|sachets?|puffs?|teaspoons?|tsp|-))/);
+  // A bare number only counts as strength right after the drug name ("paracetamol 650"),
+  // so "three tests" later in the sentence never becomes "3 mg". With a unit ("650 mg") position doesn't matter.
+  const head = seg.split(' ').slice(0, 4).join(' ');
+  const strengthM = seg.match(/(?<![-\d.])(\d+(?:\.\d+)?)\s*(mg|mcg|ml|g|iu|units?)\b/) || head.match(/(?<![-\d.])(\d+(?:\.\d+)?)(?![\d.-])\s*(mg|mcg|ml|g|iu|units?)?\b(?!\s*(?:days?|weeks?|months?|times?|tablets?|tabs?|capsules?|caps?|sachets?|puffs?|teaspoons?|tsp|-))/);
   const dose = (seg.match(/\b(\d+(?:\.\d)?|half)\s*(tablets?|tabs?|capsules?|caps?|teaspoons?|tsp|puffs?|sachets?)\b/) || [, '1'])[1];
   return {
     strength: strengthM ? `${strengthM[1]} ${strengthM[2] || (info && info[2] === 'syrup' ? 'ml' : 'mg')}` : '',

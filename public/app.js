@@ -146,10 +146,14 @@ function stopListening() {
 function renderMic() {
   for (const b of [$('#micBtn'), $('#startBtn')]) b.classList.toggle('on', state.listening);
   $('#wave').classList.toggle('on', state.listening);
+  renderMode();
 }
 
 function renderMode() {
-  $('#modeTitle').textContent = state.mode === 'dictate' ? (state.listening || state.wantListening ? 'Listening… speak the consultation' : 'Paused, tap mic to continue') : 'Review: say a correction or “confirm”';
+  const on = state.listening || state.wantListening;
+  $('#modeTitle').textContent = state.mode === 'dictate'
+    ? (on ? '🔴 Listening… speak the consultation' : 'Mic off. Tap the mic to continue')
+    : (on ? '🔴 Listening for a correction or “confirm”' : 'Review: tap the mic to say a correction');
 }
 
 // ---------- handling text (from voice, typing or samples) ----------

@@ -138,3 +138,27 @@ test('The most prescription-like speech alternative is chosen', () => {
   assert.equal(bestAlternative(['para set a mall 650 twice daily', 'paracetamol 650 twice daily']), 1);
   assert.equal(bestAlternative(['paracetamol 650 twice daily', 'para set a mall 650 twice daily']), 0);
 });
+
+test('Form-style dictation from the user recording is understood', () => {
+  // Exact pieces Chrome produced in the recording, in order.
+  const pieces = ['surname Arjun', 'name Arjun', 'complaints fever', 'patient name Arjun', 'medicines', 'Paracetamol',
+    'frequency 4 days', 'and morning afternoon and evening a day', 'those', 'three test no text required', 'no test required'];
+  let note = null, said = '';
+  for (const p of pieces) { said = said ? `${said} ${p}` : p; note = reparseWithEdits(said, note); }
+  assert.equal(note.patient.name, 'Arjun');
+  assert.deepEqual(note.complaints, ['Fever']);
+  const m = note.medicines[0];
+  assert.deepEqual([m.drug, m.strength, m.frequency, m.duration], ['Paracetamol', '', 'Thrice daily (1-1-1)', '4 days']);
+  assert.deepEqual(note.tests, []);
+});
+
+test('Labelled fields: name, age, gender, any complaint', () => {
+  const n = parseDictation('patient name Arjun Kumar age 30 gender male complaints burning feet and headache diagnosis neuropathy');
+  assert.deepEqual([n.patient.name, n.patient.age, n.patient.sex], ['Arjun Kumar', 30, 'M']);
+  assert.ok(n.complaints.includes('Headache') && n.complaints.includes('Burning feet'), n.complaints.join());
+  assert.equal(n.diagnosis, 'Neuropathy');
+});
+
+test('Morning and night means twice daily', () => {
+  assert.equal(parseDictation('give amoxicillin 500 morning and night 5 days').medicines[0].frequency, 'Twice daily (1-0-1)');
+});
