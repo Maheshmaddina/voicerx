@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDictation, applyCommand, normalise, matchDrug, summarise } from '../src/parser.js';
+import { parseDictation, applyCommand, normalise, matchDrug, summarise, reparseWithEdits, mergeNotes } from '../src/parser.js';
 
 const TODAY = new Date('2026-11-28');
 
@@ -87,4 +87,38 @@ test('Patient names are never mistaken for drugs', () => {
 test('Unsure drug names block confirmation until fixed', () => {
   const m = parseDictation('give paramol 500 twice daily 3 days').medicines[0];
   assert.equal(m.blocking, true);
+});
+
+test('Words like "medicine" or "prescription" are never read as drugs', () => {
+  const n = parseDictation('Medicine paracetamol 650 twice daily for 5 days. Prescription medications please.');
+  assert.deepEqual(n.medicines.map((m) => m.drug), ['Paracetamol']);
+  assert.deepEqual(parseDictation('give medicine').medicines, []);
+});
+
+test('Speech split into pieces at pauses still gives full medicine details', () => {
+  // Chrome sends finished pieces like these one at a time.
+  const pieces = ['new patient Ravi 40 male', 'medicine paracetamol 650', 'twice daily after food', 'for 5 days', 'amlodipine 5 once daily', '1 month'];
+  let note = null, said = '';
+  for (const p of pieces) { said = said ? `${said} ${p}` : p; note = reparseWithEdits(said, note); }
+  assert.deepEqual(note.medicines.map((m) => [m.drug, m.strength, m.frequency, m.timing, m.duration]), [
+    ['Paracetamol', '650 mg', 'Twice daily (1-0-1)', 'After food', '5 days'],
+    ['Amlodipine', '5 mg', 'Once daily (1-0-0)', '', '1 month'],
+  ]);
+  assert.ok(note.medicines.every((m) => !m.warnings.length));
+});
+
+test('Hand edits and voice removals survive later dictation', () => {
+  let note = reparseWithEdits('give paracetamol 650 twice daily 5 days. cetirizine 10 at night 3 days', null);
+  note = applyCommand('remove cetirizine', note).note;
+  note = applyCommand('change paracetamol to 500', note).note;
+  note = reparseWithEdits('give paracetamol 650 twice daily 5 days. cetirizine 10 at night 3 days. review after 1 week', note);
+  assert.deepEqual(note.medicines.map((m) => [m.drug, m.strength]), [['Paracetamol', '500 mg']]);
+  assert.ok(note.followUp);
+});
+
+test('A dosing-only piece after review attaches to the last medicine', () => {
+  const base = parseDictation('give paracetamol 650');
+  const merged = mergeNotes(base, parseDictation('twice daily for 3 days'));
+  assert.equal(merged.medicines[0].frequency, 'Twice daily (1-0-1)');
+  assert.equal(merged.medicines[0].duration, '3 days');
 });

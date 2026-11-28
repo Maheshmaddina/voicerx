@@ -1,5 +1,5 @@
 // VoiceRx front end: voice capture (Web Speech API), live note, voice corrections, prescription.
-import { parseDictation, mergeNotes, applyCommand, summarise, checkMedicine } from '/src/parser.js';
+import { parseDictation, applyCommand, summarise, checkMedicine, reparseWithEdits } from '/src/parser.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -68,7 +68,7 @@ const api = async (url, opts = {}) => {
   return r.json();
 };
 
-const saveDraft = () => state.note && localStorage.setItem(DRAFT_KEY, JSON.stringify({ note: state.note, patient: state.patient, lowConf: state.lowConf }));
+const saveDraft = () => state.note && localStorage.setItem(DRAFT_KEY, JSON.stringify({ note: state.note, patient: state.patient, dictation: state.dictation }));
 const clearDraft = () => localStorage.removeItem(DRAFT_KEY);
 
 // ---------- speech recognition ----------
@@ -175,9 +175,10 @@ function addTranscript(text, cls = '') {
 }
 
 function dictate(text) {
-  const part = parseDictation(text);
-  state.note = mergeNotes(state.note, part);
-  if (part.patient.name && !state.patient) findPatient(state.note.patient);
+  // Speech arrives in pieces split at pauses, so re-read everything dictated so far.
+  state.dictation = state.dictation ? `${state.dictation} ${text}` : text;
+  state.note = reparseWithEdits(state.dictation, state.note);
+  if (state.note.patient.name && !state.patient && !state.matches.length) findPatient(state.note.patient);
   saveDraft();
   renderNote();
 }
@@ -313,18 +314,19 @@ function updateConfirm() {
 // edits by touch
 $('#note').addEventListener('input', (e) => {
   const t = e.target, n = state.note;
-  if (t.dataset.p) n.patient[t.dataset.p] = t.dataset.p === 'age' ? Number(t.value) || '' : t.value;
-  if (t.dataset.f) n[t.dataset.f] = t.value;
-  if (t.dataset.m) { const m = n.medicines[t.dataset.m]; m[t.dataset.k] = t.value; if (t.dataset.k === 'drug') { m.confidence = 1; m.suggestions = []; } }
+  n.edited ||= {};
+  if (t.dataset.p) { n.patient[t.dataset.p] = t.dataset.p === 'age' ? Number(t.value) || '' : t.value; (n.edited.patient ||= {})[t.dataset.p] = true; }
+  if (t.dataset.f) { n[t.dataset.f] = t.value; n.edited[t.dataset.f] = true; }
+  if (t.dataset.m) { const m = n.medicines[t.dataset.m]; m[t.dataset.k] = t.value; m.edited = true; if (t.dataset.k === 'drug') { m.confidence = 1; m.suggestions = []; } }
   saveDraft(); updateConfirm();
 });
 $('#note').addEventListener('change', (e) => { if (e.target.dataset.m) { checkMedicine(state.note.medicines[e.target.dataset.m]); renderNote(); } });
 $('#note').addEventListener('click', (e) => {
   const d = e.target.dataset;
   if (d.pick) choosePatient(d.pick);
-  if (d.del) { state.note.medicines.splice(Number(d.del), 1); renderNote(); saveDraft(); }
-  if (d.deltest) { state.note.tests.splice(Number(d.deltest), 1); renderNote(); saveDraft(); }
-  if (d.sugg) { const m = state.note.medicines[d.sugg]; m.drug = d.name; m.confidence = 1; m.suggestions = []; checkMedicine(m); state.flash = Number(d.sugg); renderNote(); saveDraft(); }
+  if (d.del) { const [gone] = state.note.medicines.splice(Number(d.del), 1); (state.note.removed ||= []).push(gone.spoken); renderNote(); saveDraft(); }
+  if (d.deltest) { const [gone] = state.note.tests.splice(Number(d.deltest), 1); (state.note.removedTests ||= []).push(gone); renderNote(); saveDraft(); }
+  if (d.sugg) { const m = state.note.medicines[d.sugg]; m.drug = d.name; m.confidence = 1; m.edited = true; m.suggestions = []; checkMedicine(m); state.flash = Number(d.sugg); renderNote(); saveDraft(); }
 });
 
 // ---------- confirm, prescription, share ----------
@@ -383,7 +385,7 @@ function renderRx() {
 
 // ---------- flow ----------
 function newVisit(prefill, listen = true) {
-  state.note = null; state.patient = null; state.matches = []; state.lastVisit = null; state.mode = 'dictate';
+  state.note = null; state.dictation = ''; state.patient = null; state.matches = []; state.lastVisit = null; state.mode = 'dictate';
   $('#transcript').innerHTML = ''; $('#interim').textContent = '';
   banner('');
   show('visit');
@@ -427,7 +429,7 @@ $('#resumeBtn').onclick = () => {
   const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
   if (!d) return;
   newVisit(null, false);
-  Object.assign(state, { note: d.note, patient: d.patient, mode: 'dictate' });
+  Object.assign(state, { note: d.note, patient: d.patient, dictation: d.dictation || d.note.transcript || '', mode: 'dictate' });
   addTranscript(d.note.transcript);
   renderNote(); renderMode();
 };

@@ -189,7 +189,9 @@ function extractFollowUp(t, today = new Date()) {
 // Words that can never be a drug name; prevents "fever", "days" etc. fuzzy-matching a drug.
 const STOP = new Set(('tablet tab tabs tablets capsule cap syrup inj injection give prescribe start rx and then also one daily twice ' +
   'thrice once days day week weeks for after before food night morning with the a of to in at mg ml times bd od tds hs sos ' +
-  'patient fever cough cold review test tests advise advised diagnosis bp temp pulse is has since last old new male female').split(' '));
+  'patient fever cough cold review test tests advise advised diagnosis bp temp pulse is has since last old new male female ' +
+  'medicine medicines medication medications prescription prescribed drug drugs dose doses dosage take taking give given ' +
+  'him her his them please okay now plus next number strength frequency duration milligram tablet morning evening').split(' '));
 
 function findDrugCandidates(seg, minScore = 0.6) {
   // Look at every 1- and 2-word window, keep the best match per position.
@@ -202,7 +204,9 @@ function findDrugCandidates(seg, minScore = 0.6) {
       const two = matchDrug(words[i] + ' ' + words[i + 1]);
       if (two.score > best.score) best = { ...two, len: 2, spoken: words[i] + ' ' + words[i + 1] };
     }
-    if (best.score >= minScore) { hits.push({ ...best, index: i }); i += best.len - 1; }
+    // Accent errors rarely change the first sound: a loose match must start with the same letter.
+    const sameStart = best.spoken[0] === best.name[0].toLowerCase();
+    if (best.score >= 0.85 || (best.score >= minScore && sameStart)) { hits.push({ ...best, index: i }); i += best.len - 1; }
   }
   return { hits, words };
 }
@@ -220,25 +224,32 @@ export function extractMedicines(t, skipWords = []) {
   hits.forEach((h, k) => {
     const end = k + 1 < hits.length ? hits[k + 1].index : words.length;
     const seg = words.slice(h.index, end).join(' ');
-    const strengthM = seg.match(/(?<![-\d.])(\d+(?:\.\d+)?)(?![\d.-])\s*(mg|mcg|ml|g|iu|units?)?\b(?!\s*(?:days?|weeks?|months?|times?|tablets?|tabs?|capsules?|caps?|sachets?|puffs?|teaspoons?|tsp|-))/);
     const info = drugInfo(h.name);
     const med = {
       drug: h.name,
       spoken: h.spoken,
-      strength: strengthM ? `${strengthM[1]} ${strengthM[2] || (info && info[2] === 'syrup' ? 'ml' : 'mg')}` : '',
-      dose: (seg.match(/\b(\d+(?:\.\d)?|half)\s*(tablets?|tabs?|capsules?|caps?|teaspoons?|tsp|puffs?|sachets?)\b/) || [, '1'])[1],
-      frequency: (FREQ.find(([re]) => re.test(seg)) || [, ''])[1],
-      timing: (TIMING.find(([re]) => re.test(seg)) || [, ''])[1],
-      duration: extractDuration(seg),
+      ...readRxFields(seg, info),
       form: info ? info[2] : 'tab',
       confidence: Math.round(h.score * 100) / 100,
       suggestions: h.score < 0.8 ? h.suggestions : [],
       warnings: [],
     };
-    if (med.dose === 'half') med.dose = '½';
     meds.push(checkMedicine(med));
   });
   return meds;
+}
+
+// Strength, dose, frequency, timing and duration from the words spoken about one medicine.
+function readRxFields(seg, info) {
+  const strengthM = seg.match(/(?<![-\d.])(\d+(?:\.\d+)?)(?![\d.-])\s*(mg|mcg|ml|g|iu|units?)?\b(?!\s*(?:days?|weeks?|months?|times?|tablets?|tabs?|capsules?|caps?|sachets?|puffs?|teaspoons?|tsp|-))/);
+  const dose = (seg.match(/\b(\d+(?:\.\d)?|half)\s*(tablets?|tabs?|capsules?|caps?|teaspoons?|tsp|puffs?|sachets?)\b/) || [, '1'])[1];
+  return {
+    strength: strengthM ? `${strengthM[1]} ${strengthM[2] || (info && info[2] === 'syrup' ? 'ml' : 'mg')}` : '',
+    dose: dose === 'half' ? '½' : dose,
+    frequency: (FREQ.find(([re]) => re.test(seg)) || [, ''])[1],
+    timing: (TIMING.find(([re]) => re.test(seg)) || [, ''])[1],
+    duration: extractDuration(seg),
+  };
 }
 
 // Safety checks: unclear name, missing fields, unusually high dose.
@@ -260,6 +271,13 @@ export function parseDictation(raw, today = new Date()) {
   const t = normalise(raw);
   const { complaints, duration } = extractComplaints(t);
   const patient = extractPatient(t);
+  const medicines = extractMedicines(t, (patient.name || '').toLowerCase().split(' '));
+  // A speech piece with dosing words but no drug ("twice daily for 5 days") belongs to the previous medicine.
+  let rxDetails = null;
+  if (!medicines.length) {
+    const f = readRxFields(t);
+    if (f.frequency || f.timing) rxDetails = f;
+  }
   return {
     transcript: raw,
     normalised: t,
@@ -268,7 +286,8 @@ export function parseDictation(raw, today = new Date()) {
     duration,
     vitals: extractVitals(t),
     diagnosis: extractDiagnosis(t),
-    medicines: extractMedicines(t, (patient.name || '').toLowerCase().split(' ')),
+    medicines,
+    rxDetails,
     tests: extractTests(t),
     advice: (t.match(/\badvi[cs]e[d]?\s*(?!tests?)([a-z ,]+?)(?=[.]|\b(?:review|follow|tests?)\b|$)/) || [, ''])[1].trim(),
     followUp: extractFollowUp(t, today),
@@ -284,7 +303,13 @@ export function mergeNotes(base, add) {
     const i = meds.findIndex((x) => x.drug === m.drug);
     if (i >= 0) meds[i] = m; else meds.push(m);
   }
+  if (add.rxDetails && meds.length) {
+    const last = { ...meds[meds.length - 1] };
+    for (const [k, v] of Object.entries(add.rxDetails)) if (v && (!last[k] || (k === 'dose' && last[k] === '1'))) last[k] = v;
+    meds[meds.length - 1] = checkMedicine(last);
+  }
   return {
+    ...base,
     transcript: [base.transcript, add.transcript].filter(Boolean).join(' '),
     normalised: [base.normalised, add.normalised].filter(Boolean).join(' '),
     patient: { ...base.patient, ...Object.fromEntries(Object.entries(add.patient).filter(([, v]) => v)) },
@@ -297,6 +322,25 @@ export function mergeNotes(base, add) {
     advice: add.advice || base.advice,
     followUp: add.followUp || base.followUp,
   };
+}
+
+// Live dictation: re-read everything said so far (speech arrives in pieces split at pauses),
+// but keep whatever the doctor changed by hand.
+export function reparseWithEdits(fullText, old, today = new Date()) {
+  const fresh = parseDictation(fullText, today);
+  if (!old) return fresh;
+  const ed = old.edited || {};
+  for (const k of ['diagnosis', 'advice', 'followUp']) if (ed[k]) fresh[k] = old[k];
+  for (const k of Object.keys(ed.patient || {})) fresh.patient[k] = old.patient[k];
+  const removed = old.removed || [];
+  fresh.medicines = fresh.medicines.filter((m) => !removed.includes(m.spoken));
+  for (const m of old.medicines.filter((x) => x.edited)) {
+    const i = fresh.medicines.findIndex((x) => x.spoken === m.spoken || x.drug === m.drug);
+    if (i >= 0) fresh.medicines[i] = m; else fresh.medicines.push(m);
+  }
+  const removedTests = old.removedTests || [];
+  fresh.tests = fresh.tests.filter((t) => !removedTests.includes(t));
+  return { ...fresh, edited: ed, removed, removedTests };
 }
 
 // ---------- 6. Voice correction commands ----------
@@ -321,6 +365,7 @@ export function applyCommand(raw, note) {
     const i = findMed(m[1].trim());
     if (i < 0) return { action: 'none', note: n, message: `Couldn't find "${m[1].trim()}" in the prescription` };
     const [gone] = n.medicines.splice(i, 1);
+    (n.removed ||= []).push(gone.spoken);
     return { action: 'edit', note: n, message: `Removed ${gone.drug}`, changed: 'medicines' };
   }
   if ((m = t.match(/^(?:change|make|set)\s+(?:the\s+)?(dose|strength|duration|frequency|timing)?\s*(?:of\s+)?([a-z ]+?)\s+(?:to|as)\s+(.+)$/))) {
@@ -338,7 +383,7 @@ export function applyCommand(raw, note) {
     else if ((field === 'timing' || !field) && tim) med.timing = tim;
     else if (num) med.strength = `${num[1]} ${num[2] || med.strength.split(' ')[1] || 'mg'}`;
     else return { action: 'none', note: n, message: `Didn't understand the new value "${val}"` };
-    med.confidence = 1; med.suggestions = [];
+    med.confidence = 1; med.suggestions = []; med.edited = true;
     n.medicines[i] = checkMedicine(med);
     return { action: 'edit', note: n, message: `Updated ${med.drug}`, changed: 'medicines', index: i };
   }
@@ -346,12 +391,14 @@ export function applyCommand(raw, note) {
     const meds = extractMedicines('give ' + m[1]);
     const tests = extractTests(m[1]);
     if (!meds.length && !tests.length) return { action: 'none', note: n, message: `Couldn't find a medicine or test in "${m[1]}"` };
+    meds.forEach((x) => { x.edited = true; });
     n.medicines.push(...meds);
     n.tests = [...new Set([...n.tests, ...tests])];
     return { action: 'edit', note: n, message: `Added ${[...meds.map((x) => x.drug), ...tests].join(', ')}`, changed: meds.length ? 'medicines' : 'tests' };
   }
   if ((m = t.match(/^(?:diagnosis|impression)\s*(?:is|to|as)?\s*(.+)$/))) {
     n.diagnosis = tidyDx(m[1]);
+    (n.edited ||= {}).diagnosis = true;
     return { action: 'edit', note: n, message: 'Diagnosis updated', changed: 'diagnosis' };
   }
   if (/^override\b/.test(t)) {
