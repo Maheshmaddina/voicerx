@@ -1,0 +1,14 @@
+services:
+  voicerx:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DATA_DIR=/app/data
+    volumes:
+      - voicerx-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  voicerx-data:

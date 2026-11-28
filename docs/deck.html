@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VoiceRx – Pitch deck</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Helvetica Neue", Arial, sans-serif; color: #0f172a; }
+  .slide { width: 13.333in; height: 7.5in; padding: .6in .75in; page-break-after: always; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { color: #0f766e; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 13pt; margin-bottom: .1in; }
+  h1 { font-size: 34pt; margin: 0 0 .25in; line-height: 1.1; }
+  h2 { font-size: 16pt; margin: 0 0 .08in; color: #0f766e; }
+  p, li { font-size: 15pt; line-height: 1.4; margin: 0 0 .08in; }
+  ul { margin: 0; padding-left: .3in; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .45in; flex: 1; }
+  .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .35in; }
+  .card { background: #f1f5f9; border-radius: 14px; padding: .25in .3in; }
+  .card.teal { background: #ccfbf1; }
+  .foot { position: absolute; bottom: .3in; left: .75in; right: .75in; display: flex; justify-content: space-between; font-size: 10pt; color: #64748b; }
+  .title { background: #0f766e; color: #fff; justify-content: center; }
+  .title h1 { font-size: 54pt; color: #fff; }
+  .title p { font-size: 20pt; color: #ccfbf1; }
+  .title .kicker { color: #99f6e4; }
+  .big { font-size: 40pt; font-weight: 800; color: #0f766e; line-height: 1; }
+  .quote { font-style: italic; background: #f1f5f9; border-left: 5px solid #0f766e; padding: .15in .25in; font-size: 14pt; margin: .1in 0 .2in; }
+  table { border-collapse: collapse; width: 100%; font-size: 13pt; }
+  td, th { text-align: left; padding: .07in .1in; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+  th { color: #0f766e; font-size: 12pt; text-transform: uppercase; letter-spacing: .04em; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: .15in; margin-top: .1in; }
+  .step { background: #f1f5f9; border-radius: 12px; padding: .18in; }
+  .step b { display: block; color: #0f766e; font-size: 13pt; margin-bottom: .05in; }
+  .step p { font-size: 12.5pt; }
+  .tight li, .tight p { font-size: 12pt; line-height: 1.3; margin-bottom: .05in; }
+  .tight h1 { margin-bottom: .18in; }
+  .num { display: inline-block; background: #0f766e; color: #fff; border-radius: 50%; width: .32in; height: .32in; text-align: center; line-height: .32in; font-size: 12pt; margin-bottom: .08in; }
+</style>
+</head>
+<body>
+
+<section class="slide title">
+  <div class="kicker">Healthcare access · Voice-first prototype</div>
+  <h1>VoiceRx</h1>
+  <p>Speak the consultation. Get a complete note and a clean prescription in about 30 seconds.</p>
+  <p style="font-size:15pt;margin-top:.4in">For OPD doctors at small clinics and Tier-2/3 hospitals in India. Works in English, Hinglish and Hindi. Runs with no paid API keys.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">1 · The problem</div>
+  <h1>Doctors see 40–80 patients a day and write every note by hand</h1>
+  <div class="cols">
+    <div>
+      <h2>What happens today</h2>
+      <ul>
+        <li>Prescriptions are scribbled between patients, or notes are typed late at night.</li>
+        <li>Records are incomplete: vitals, dose, duration or follow-up are often missing.</li>
+        <li>Handwriting is hard to read, so pharmacists guess and medicine or dose errors happen.</li>
+        <li>Patients carry no history to the next visit, and the doctor starts from zero.</li>
+        <li>Typing EMR software slows the queue, so small clinics don't use it.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Why voice is the right input</h2>
+      <ul>
+        <li>The doctor's hands and eyes are on the patient. Talking is how they already work.</li>
+        <li>Speaking a note takes about 30 seconds. Writing or typing takes minutes.</li>
+        <li>No typing skill or new habit is needed. Doctors already dictate to assistants.</li>
+        <li>Doctors naturally mix English medical terms with Hindi or regional languages, so the product must understand that mix.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>VoiceRx</span><span>Problem</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">1 · The solution</div>
+  <h1>One core flow, done entirely by voice</h1>
+  <div class="quote">“New patient Ramesh Kumar, 45, male. Fever for three days, BP 130 by 85. Diagnosis viral fever. Paracetamol 650 twice daily after food for five days. CBC and dengue. Review after one week.”</div>
+  <div class="flow">
+    <div class="step"><span class="num">1</span><b>Speak</b><p>Tap the mic and talk naturally in English, Hinglish or Hindi. Fields fill in live as the doctor speaks.</p></div>
+    <div class="step"><span class="num">2</span><b>Structure</b><p>Patient, complaints, vitals, diagnosis, medicines (dose, frequency, timing, duration), tests and follow-up date are filled in.</p></div>
+    <div class="step"><span class="num">3</span><b>Read back</b><p>The doctor says “review”. VoiceRx speaks a short summary: “Ramesh Kumar, 45. Viral fever. 2 medicines, 2 tests. Review on 5 December.”</p></div>
+    <div class="step"><span class="num">4</span><b>Correct by voice</b><p>“Change paracetamol to 500”, “remove cetirizine”, “add ORS twice daily 3 days”. Each changed row flashes.</p></div>
+    <div class="step"><span class="num">5</span><b>Confirm</b><p>The doctor says “confirm”. The visit is saved to patient history and an A5 prescription is printed or sent on WhatsApp.</p></div>
+  </div>
+  <p style="margin-top:.25in">Returning patients: “Old patient Mohammed Irfan” finds the record and shows the last diagnosis and medicines. If names are similar, the doctor says “1”, “2” or “new”.</p>
+  <div class="foot"><span>VoiceRx</span><span>Solution</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">1 · Built for real Indian clinics</div>
+  <h1>Noise, accents, mixed languages and misheard words</h1>
+  <table>
+    <tr><th style="width:24%">Situation</th><th>What VoiceRx does</th></tr>
+    <tr><td><b>Background noise</b></td><td>Speech with very low recognition confidence is shown struck through and not used. The app beeps and asks the doctor to repeat. Unclear lines are highlighted. Listening restarts automatically after pauses.</td></tr>
+    <tr><td><b>Indian accents, misheard drug names</b></td><td>Every spoken word is fuzzy-matched against about 150 common Indian drugs (generic and brand). “pantaprazol” becomes Pantoprazole. Below 80% confidence, the row shows 3 tap-to-pick suggestions and Confirm is blocked.</td></tr>
+    <tr><td><b>Hinglish / Hindi</b></td><td>“teen din se bukhar” becomes Fever × 3 days. “subah shaam” becomes twice daily. “raat ko” becomes at night. “khane ke baad” becomes after food. Devanagari text is also handled. The note is always written in clinical English.</td></tr>
+    <tr><td><b>Unsafe values</b></td><td>A dose above the usual maximum (for example paracetamol 6500 mg) gets a red warning and blocks Confirm until the doctor fixes it or says “override”. A missing frequency or duration is flagged.</td></tr>
+    <tr><td><b>Wrong patient</b></td><td>Similar names are never merged silently. The doctor picks from a list with age and last visit date.</td></tr>
+    <tr><td><b>No internet, interruptions</b></td><td>The draft is saved on the device after every change, and “Resume unfinished note” appears. Typing keeps working offline.</td></tr>
+  </table>
+  <p style="margin-top:.15in"><b>The doctor stays in control:</b> nothing is saved or printed until the doctor confirms, and every field can also be edited by touch.</p>
+  <div class="foot"><span>VoiceRx</span><span>Robustness</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">2 · Who it is for</div>
+  <h1>Doctors at small clinics and Tier-2/3 hospitals</h1>
+  <div class="cols3">
+    <div class="card teal"><div class="big">~13 lakh</div><p>registered allopathic doctors in India (approx.). Several lakh work in small clinics and smaller-city hospitals with no scribe or records system.</p></div>
+    <div class="card teal"><div class="big">40–80</div><p>patients per doctor per day in a busy OPD. Every one of them needs a note and a prescription.</p></div>
+    <div class="card teal"><div class="big">50 lakh</div><p>patients a day would get a clear prescription and saved history if we reach 1 lakh doctors (at about 50 patients each).</p></div>
+  </div>
+  <div class="cols" style="margin-top:.3in">
+    <div>
+      <h2>Primary user</h2>
+      <ul>
+        <li>General physicians, paediatricians, gynaecologists and ENT doctors in single-doctor clinics and nursing homes.</li>
+        <li>Speak English with Indian accents and mix in Hindi, Telugu, Tamil or other languages.</li>
+        <li>Use an Android phone or a low-cost tablet on the desk.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Who else benefits</h2>
+      <ul>
+        <li><b>Patients:</b> a readable prescription on paper and on WhatsApp that doesn't get lost.</li>
+        <li><b>Pharmacists:</b> no guessing at handwriting.</li>
+        <li><b>The next doctor:</b> sees the past diagnosis and medicines.</li>
+        <li><b>Clinics:</b> digital records with no typing staff.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>VoiceRx</span><span>Users and market</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">3 · What it depends on</div>
+  <h1>Few dependencies, each with a fallback</h1>
+  <table>
+    <tr><th style="width:20%">Component</th><th style="width:38%">Used today (prototype)</th><th>If it gets costly or stops working</th></tr>
+    <tr><td><b>Speech-to-text</b></td><td>Browser Web Speech API (Chrome/Edge), with en-IN and hi-IN. Free and no API key. In Chrome, audio goes to Google's speech service, so it needs internet.</td><td>The parser doesn't depend on the speech engine. Swap to an Indian STT (Bhashini, AI4Bharat IndicConformer, Sarvam) or an on-device model (Whisper or IndicWhisper) behind the same interface. Typing works today as a fallback.</td></tr>
+    <tr><td><b>Understanding the note</b></td><td>Our own rule-based medical parser (in the repo): Hinglish normalisation, vitals, drug matching, dose checks and voice commands. No LLM, no cost, works offline.</td><td>No outside dependency. Later, an optional LLM can handle very free-form notes, and this parser stays as the offline and low-cost fallback.</td></tr>
+    <tr><td><b>Text-to-speech</b></td><td>Browser speechSynthesis (on-device, free).</td><td>Without it, the summary is shown on screen only.</td></tr>
+    <tr><td><b>Drug list and dose limits</b></td><td>Sample list of about 150 drugs with demo dose limits.</td><td>Licensed Indian drug database (for example CDSCO data) checked by a clinical advisor before any real use.</td></tr>
+    <tr><td><b>Storage and hosting</b></td><td>Node.js with no npm packages, a JSON file and Docker. Runs on a ₹500/month server or a clinic laptop.</td><td>Any cloud or on-premise server. Move to SQLite or Postgres when scaling. Encrypt data and follow DPDP Act rules for health data.</td></tr>
+  </table>
+  <p style="margin-top:.15in"><b>Main risk:</b> a misheard drug or dose that looks correct. Mitigations: mandatory doctor confirmation, low-confidence flags, a fixed drug list, and dose limits that block Confirm. Accuracy must be proven in real clinics before scaling.</p>
+  <div class="foot"><span>VoiceRx</span><span>Dependencies and risks</span></div>
+</section>
+
+<section class="slide tight">
+  <div class="kicker">4 · Launch plan</div>
+  <h1>From 10 clinics to thousands</h1>
+  <div class="cols3">
+    <div class="card"><h2>Months 0–3 · Pilot</h2><ul>
+      <li>10 clinics and 50 doctors in one Tier-2 city near the team, reached through local IMA branches, medical college alumni and pharma reps.</li>
+      <li>Free for pilot doctors. On-site setup in 15 minutes.</li>
+      <li>Weekly fixes from real recordings: accents, drug names, phrases.</li></ul></div>
+    <div class="card"><h2>Months 3–9 · Prove and expand</h2><ul>
+      <li>Publish pilot results (time saved, complete notes).</li>
+      <li>Referrals between doctors, and demos at CME events and IMA meetings.</li>
+      <li>Add Telugu, Tamil, Marathi and Bengali, plus an Android app with offline STT.</li>
+      <li>Partner with pharmacies and diagnostic labs that receive the digital prescriptions.</li></ul></div>
+    <div class="card"><h2>Months 9–18 · Grow</h2><ul>
+      <li>Freemium: free up to 20 patients a day, then about ₹499 per doctor per month.</li>
+      <li>Connect to ABDM / ABHA health IDs so records follow the patient.</li>
+      <li>Sell to small hospital chains and state primary health centre programmes.</li></ul></div>
+  </div>
+  <h2 style="margin-top:.2in">How we'll know it works (pilot targets)</h2>
+  <ul>
+    <li>At least 70% of OPD patients get a VoiceRx prescription by month 3, and at least 80% of doctors still use it daily.</li>
+    <li>Documentation time drops from about 3 minutes to under 1 minute per patient.</li>
+    <li>At least 90% of notes have every key field filled (vitals, diagnosis, dose, duration, follow-up). Pharmacist queries about unclear prescriptions fall by 80%.</li>
+  </ul>
+  <div class="foot"><span>VoiceRx</span><span>Launch plan</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Prototype</div>
+  <h1>What works today</h1>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Full voice flow end to end: dictate, live structured note, spoken read-back, voice corrections, confirm, A5 prescription, WhatsApp share.</li>
+        <li>English, Hinglish and Hindi (beta) input, including Devanagari.</li>
+        <li>Fuzzy drug matching with suggestions, dose-limit blocking, missing-field warnings.</li>
+        <li>Returning-patient lookup with last visit, and similar-name disambiguation.</li>
+        <li>Noise handling, auto-restart, offline draft saving and resume.</li>
+        <li>Tap-to-try samples and typing, so it works without a microphone.</li>
+        <li>Tests cover the parser.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Run it</h2>
+      <p><b>docker compose up --build</b> and open localhost:3000 in Chrome.</p>
+      <p>No secret keys and no .env needed.</p>
+      <h2 style="margin-top:.2in">Links</h2>
+      <p>GitHub: <i>[add your repo link]</i></p>
+      <p>Demo video: <i>[add your YouTube link]</i></p>
+      <p>Live app: <i>[optional]</i></p>
+    </div>
+  </div>
+  <div class="foot"><span>VoiceRx · Prototype disclaimer: drug list and dose limits are illustrative, not clinical guidance</span><span>Prototype</span></div>
+</section>
+
+</body>
+</html>

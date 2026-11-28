@@ -1,0 +1,13 @@
+{
+  "name": "voicerx",
+  "version": "0.1.0",
+  "description": "Voice-first OPD notes and prescriptions for doctors in India. Speak the consultation, get a structured note and a printable prescription.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/parser.test.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

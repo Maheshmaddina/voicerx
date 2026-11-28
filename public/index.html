@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoiceRx · Speak the prescription</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f766e'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>Rx</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand" id="goHome" role="button" tabindex="0"><span class="logo">Rx</span> VoiceRx <small id="clinicName"></small></div>
+    <div class="top-actions">
+      <label class="lang">Speaking in
+        <select id="lang">
+          <option value="en-IN">English (India) + Hinglish</option>
+          <option value="hi-IN">Hindi (हिंदी) – beta</option>
+        </select>
+      </label>
+      <button class="ghost" id="settingsBtn" title="Clinic settings">⚙︎</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden no-print"></div>
+
+  <!-- HOME -->
+  <main id="home" class="screen">
+    <section class="hero">
+      <button class="mic big" id="startBtn" aria-label="Tap to dictate">
+        <svg viewBox="0 0 24 24" width="56" height="56"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+      </button>
+      <h1>Tap and speak the consultation</h1>
+      <p class="hint">“New patient Ramesh Kumar, 45, male. Fever for 3 days, BP 130 by 85. Diagnosis viral fever. Paracetamol 650 twice daily after food for 5 days. CBC. Review after 1 week.”</p>
+      <div class="samples">
+        <span>No mic? Try a sample:</span>
+        <button class="chip" data-sample="english">English</button>
+        <button class="chip" data-sample="hinglish">Hinglish</button>
+        <button class="chip" data-sample="unclear">Unclear drug + high dose</button>
+        <button class="chip" data-sample="returning">Returning patient</button>
+      </div>
+      <details class="typebox">
+        <summary>Type or paste instead of speaking</summary>
+        <textarea id="typeInput" rows="3" placeholder="Type the dictation here…"></textarea>
+        <button class="primary" id="typeGo">Make note</button>
+      </details>
+      <button id="resumeBtn" class="secondary hidden">↺ Resume unfinished note</button>
+    </section>
+    <section class="today">
+      <h2>Today’s patients <span id="todayCount" class="muted"></span></h2>
+      <ul id="todayList" class="visit-list"></ul>
+    </section>
+  </main>
+
+  <!-- VISIT: live dictation + structured note + review -->
+  <main id="visit" class="screen hidden">
+    <div class="visit-grid">
+      <section class="panel transcript-panel no-print">
+        <div class="panel-head">
+          <h2 id="modeTitle">Listening…</h2>
+          <div class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div id="transcript" class="transcript" aria-live="polite"></div>
+        <div id="interim" class="interim"></div>
+        <div class="controls">
+          <button class="mic" id="micBtn" aria-label="Start or stop listening">
+            <svg viewBox="0 0 24 24" width="28" height="28"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+          </button>
+          <div class="cmd">
+            <input id="cmdInput" placeholder="Or type: change paracetamol to 500 · remove cetirizine · confirm">
+            <button class="secondary" id="cmdGo">Apply</button>
+          </div>
+        </div>
+        <p class="muted small" id="cmdHelp">Say <b>“review”</b> when finished. Then say corrections like <b>“change dose of paracetamol to 500”</b>, <b>“remove cetirizine”</b>, <b>“add ORS twice daily 3 days”</b>, or <b>“confirm”</b>.</p>
+        <div id="toast" class="toast hidden"></div>
+      </section>
+
+      <section class="panel note-panel">
+        <div class="panel-head">
+          <h2>Consultation note</h2>
+          <span class="muted small" id="noteStatus">Fills in as you speak</span>
+        </div>
+        <div id="note"></div>
+        <div class="actions no-print">
+          <button class="ghost" id="discardBtn">Discard</button>
+          <button class="secondary" id="reviewBtn">Review &amp; read back</button>
+          <button class="primary" id="confirmBtn" disabled>Confirm ✓</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- PRESCRIPTION -->
+  <main id="rx" class="screen hidden">
+    <div class="rx-actions no-print">
+      <button class="primary" id="printBtn">🖨 Print</button>
+      <a class="secondary btn" id="waBtn" target="_blank" rel="noopener">Send on WhatsApp</a>
+      <button class="secondary" id="nextBtn">Next patient →</button>
+    </div>
+    <article id="rxSheet" class="rx-sheet"></article>
+  </main>
+
+  <!-- SETTINGS -->
+  <dialog id="settings">
+    <form method="dialog" id="settingsForm">
+      <h2>Clinic details (printed on prescription)</h2>
+      <label>Clinic name <input name="name"></label>
+      <label>Doctor name <input name="doctor"></label>
+      <label>Registration no. <input name="regNo"></label>
+      <label>Address <input name="address"></label>
+      <label>Phone <input name="phone"></label>
+      <menu><button value="cancel" class="ghost">Cancel</button><button value="save" class="primary">Save</button></menu>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
